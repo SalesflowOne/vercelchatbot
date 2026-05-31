@@ -39,6 +39,8 @@ import {
 } from "@/lib/db/queries";
 import type { DBMessage } from "@/lib/db/schema";
 import { ChatbotError } from "@/lib/errors";
+import { isPipedreamConfigured } from "@/lib/pipedream/config";
+import { createPipedreamMcpSession } from "@/lib/pipedream/mcp";
 import { checkIpRateLimit } from "@/lib/ratelimit";
 import type { ChatMessage } from "@/lib/types";
 import { convertToUIMessages, generateUUID } from "@/lib/utils";
@@ -187,25 +189,72 @@ export async function POST(request: Request) {
     const supportsTools = capabilities?.tools === true;
 
     const modelMessages = await convertToModelMessages(uiMessages);
+    const pipedreamEnabled = isPipedreamConfigured();
 
     const stream = createUIMessageStream({
       originalMessages: isToolApprovalFlow ? uiMessages : undefined,
       execute: async ({ writer: dataStream }) => {
+        let pipedreamMcpSession: Awaited<
+          ReturnType<typeof createPipedreamMcpSession>
+        > | null = null;
+
+        if (pipedreamEnabled && supportsTools) {
+          try {
+            pipedreamMcpSession = await createPipedreamMcpSession({
+              userId: session.user.id,
+              chatId: id,
+            });
+          } catch (pipedreamError) {
+            console.error(
+              "Failed to initialize Pipedream MCP:",
+              pipedreamError
+            );
+          }
+        }
+
+        const builtInTools = {
+          getWeather,
+          createDocument: createDocument({
+            session,
+            dataStream,
+            modelId: chatModel,
+          }),
+          editDocument: editDocument({ dataStream, session }),
+          updateDocument: updateDocument({
+            session,
+            dataStream,
+            modelId: chatModel,
+          }),
+          requestSuggestions: requestSuggestions({
+            session,
+            dataStream,
+            modelId: chatModel,
+          }),
+        };
+
         const result = streamText({
           model: getLanguageModel(chatModel),
-          system: systemPrompt({ requestHints, supportsTools }),
+          system: systemPrompt({
+            requestHints,
+            supportsTools,
+            pipedreamEnabled: Boolean(pipedreamMcpSession),
+          }),
           messages: modelMessages,
-          stopWhen: stepCountIs(5),
-          experimental_activeTools:
-            isReasoningModel && !supportsTools
-              ? []
-              : [
-                  "getWeather",
-                  "createDocument",
-                  "editDocument",
-                  "updateDocument",
-                  "requestSuggestions",
-                ],
+          stopWhen: stepCountIs(pipedreamMcpSession ? 10 : 5),
+          ...(pipedreamMcpSession
+            ? {}
+            : {
+                experimental_activeTools:
+                  isReasoningModel && !supportsTools
+                    ? []
+                    : [
+                        "getWeather",
+                        "createDocument",
+                        "editDocument",
+                        "updateDocument",
+                        "requestSuggestions",
+                      ],
+              }),
           providerOptions: {
             ...(modelConfig?.gatewayOrder && {
               gateway: { order: modelConfig.gatewayOrder },
@@ -215,27 +264,15 @@ export async function POST(request: Request) {
             }),
           },
           tools: {
-            getWeather,
-            createDocument: createDocument({
-              session,
-              dataStream,
-              modelId: chatModel,
-            }),
-            editDocument: editDocument({ dataStream, session }),
-            updateDocument: updateDocument({
-              session,
-              dataStream,
-              modelId: chatModel,
-            }),
-            requestSuggestions: requestSuggestions({
-              session,
-              dataStream,
-              modelId: chatModel,
-            }),
+            ...builtInTools,
+            ...(pipedreamMcpSession?.tools ?? {}),
           },
           experimental_telemetry: {
             isEnabled: isProductionEnvironment,
             functionId: "stream-text",
+          },
+          onFinish: async () => {
+            await pipedreamMcpSession?.client.close();
           },
         });
 

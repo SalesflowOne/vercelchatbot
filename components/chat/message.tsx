@@ -11,7 +11,9 @@ import {
   ToolHeader,
   ToolInput,
   ToolOutput,
+  type ToolPart,
 } from "../ai-elements/tool";
+import { PipedreamToolOutput } from "./connectors/pipedream-tool-output";
 import { useDataStream } from "./data-stream-provider";
 import { DocumentToolResult } from "./document";
 import { DocumentPreview } from "./document-preview";
@@ -20,6 +22,14 @@ import { MessageActions } from "./message-actions";
 import { MessageReasoning } from "./message-reasoning";
 import { PreviewAttachment } from "./preview-attachment";
 import { Weather } from "./weather";
+
+const BUILT_IN_TOOL_TYPES = new Set([
+  "tool-getWeather",
+  "tool-createDocument",
+  "tool-editDocument",
+  "tool-updateDocument",
+  "tool-requestSuggestions",
+]);
 
 const PurePreviewMessage = ({
   addToolApprovalResponse,
@@ -296,6 +306,45 @@ const PurePreviewMessage = ({
                 }
               />
             )}
+          </ToolContent>
+        </Tool>
+      );
+    }
+
+    if (
+      type.startsWith("tool-") &&
+      !BUILT_IN_TOOL_TYPES.has(type) &&
+      "toolCallId" in part &&
+      "state" in part
+    ) {
+      const toolPart = part as {
+        toolCallId: string;
+        state: ToolPart["state"];
+        input?: unknown;
+        output?: unknown;
+      };
+
+      return (
+        <Tool
+          className="w-[min(100%,450px)]"
+          defaultOpen={true}
+          key={toolPart.toolCallId}
+        >
+          <ToolHeader
+            state={toolPart.state}
+            toolName={type.replace(/^tool-/, "")}
+            type="dynamic-tool"
+          />
+          <ToolContent>
+            {toolPart.state === "input-available" && toolPart.input ? (
+              <ToolInput input={toolPart.input} />
+            ) : null}
+            {toolPart.state === "output-available" ? (
+              <ToolOutput
+                errorText={undefined}
+                output={<PipedreamToolOutput output={toolPart.output} />}
+              />
+            ) : null}
           </ToolContent>
         </Tool>
       );
