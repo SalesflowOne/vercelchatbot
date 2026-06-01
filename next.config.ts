@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     : {}),
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_PIPEDREAM_PROJECT_ENVIRONMENT:
+      process.env.PIPEDREAM_PROJECT_ENVIRONMENT ?? "",
   },
   cacheComponents: true,
   devIndicators: false,
@@ -39,6 +41,14 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "*.public.blob.vercel-storage.com",
+      },
+      {
+        protocol: "https",
+        hostname: "pipedream.com",
+      },
+      {
+        protocol: "https",
+        hostname: "assets.pipedream.net",
       },
     ],
   },

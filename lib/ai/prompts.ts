@@ -63,12 +63,22 @@ About the origin of user's request:
 - country: ${requestHints.country}
 `;
 
+export const pipedreamPrompt = `
+You have access to Pipedream MCP tools that can interact with the user's connected apps (Slack, Gmail, Notion, Google Sheets, and thousands more).
+
+When a tool response includes a Pipedream connect link, tell the user they need to connect that app using the Connect button shown in the tool result, then they can retry their request.
+
+Prefer Pipedream tools when the user asks to read or write data in external services they have connected.
+`;
+
 export const systemPrompt = ({
   requestHints,
   supportsTools,
+  pipedreamEnabled = false,
 }: {
   requestHints: RequestHints;
   supportsTools: boolean;
+  pipedreamEnabled?: boolean;
 }) => {
   const requestPrompt = getRequestPromptFromHints(requestHints);
 
@@ -76,7 +86,9 @@ export const systemPrompt = ({
     return `${regularPrompt}\n\n${requestPrompt}`;
   }
 
-  return `${regularPrompt}\n\n${requestPrompt}\n\n${artifactsPrompt}`;
+  const pipedreamSection = pipedreamEnabled ? `\n\n${pipedreamPrompt}` : "";
+
+  return `${regularPrompt}\n\n${requestPrompt}\n\n${artifactsPrompt}${pipedreamSection}`;
 };
 
 export const codePrompt = `

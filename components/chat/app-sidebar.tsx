@@ -4,6 +4,7 @@ import {
   MessageSquareIcon,
   PanelLeftIcon,
   PenSquareIcon,
+  PlugIcon,
   TrashIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import { unstable_serialize } from "swr/infinite";
+import { ConnectorsPanel } from "@/components/chat/connectors/connectors-panel";
 import {
   getChatHistoryPaginationKey,
   SidebarHistory,
@@ -32,6 +34,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { isPipedreamEnabledInBrowser } from "@/lib/pipedream/config-public";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,6 +52,8 @@ export function AppSidebar({ user }: { user: User | undefined }) {
   const { setOpenMobile, toggleSidebar } = useSidebar();
   const { mutate } = useSWRConfig();
   const [showDeleteAllDialog, setShowDeleteAllDialog] = useState(false);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const pipedreamEnabled = isPipedreamEnabledInBrowser();
 
   const handleDeleteAll = () => {
     setShowDeleteAllDialog(false);
@@ -117,6 +122,21 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                     <span className="font-medium">New chat</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                {user && pipedreamEnabled ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      className="rounded-lg text-[13px] text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      onClick={() => {
+                        setOpenMobile(false);
+                        setConnectorsOpen(true);
+                      }}
+                      tooltip="Connectors"
+                    >
+                      <PlugIcon className="size-4" />
+                      <span className="font-medium">Connectors</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
                 {user && (
                   <SidebarMenuItem>
                     <SidebarMenuButton
@@ -139,6 +159,13 @@ export function AppSidebar({ user }: { user: User | undefined }) {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
+
+      {pipedreamEnabled ? (
+        <ConnectorsPanel
+          onOpenChange={setConnectorsOpen}
+          open={connectorsOpen}
+        />
+      ) : null}
 
       <AlertDialog
         onOpenChange={setShowDeleteAllDialog}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { UseChatHelpers } from "@ai-sdk/react";
+import type { App } from "@pipedream/sdk/browser";
 import type { UIMessage } from "ai";
 import equal from "fast-deep-equal";
 import {
@@ -8,6 +9,7 @@ import {
   BrainIcon,
   EyeIcon,
   LockIcon,
+  PlugIcon,
   WrenchIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -42,6 +44,7 @@ import {
   DEFAULT_CHAT_MODEL,
   type ModelCapabilities,
 } from "@/lib/ai/models";
+import { isPipedreamEnabledInBrowser } from "@/lib/pipedream/config-public";
 import type { Attachment, ChatMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -52,6 +55,7 @@ import {
   PromptInputTools,
 } from "../ai-elements/prompt-input";
 import { Button } from "../ui/button";
+import { AppSelector } from "./connectors/app-selector";
 import { PaperclipIcon, StopIcon } from "./icons";
 import { PreviewAttachment } from "./preview-attachment";
 import {
@@ -126,6 +130,8 @@ function PureMultimodalInput({
     "input",
     ""
   );
+  const [appSelectorOpen, setAppSelectorOpen] = useState(false);
+  const pipedreamEnabled = isPipedreamEnabledInBrowser();
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -515,6 +521,24 @@ function PureMultimodalInput({
           ref={textareaRef}
           value={input}
         />
+        {pipedreamEnabled ? (
+          <AppSelector
+            onAppSelect={(app: App) => {
+              setInput((prev) => {
+                if (!prev || prev.trim() === "") {
+                  return `Use ${app.name} to `;
+                }
+                return `${prev}${prev.endsWith(" ") ? "" : " "}and use ${app.name} to `;
+              });
+              setTimeout(() => {
+                textareaRef.current?.focus();
+              }, 0);
+            }}
+            onOpenChange={setAppSelectorOpen}
+            open={appSelectorOpen}
+          />
+        ) : null}
+
         <PromptInputFooter className="px-3 pb-3">
           <PromptInputTools>
             <AttachmentsButton
@@ -522,6 +546,22 @@ function PureMultimodalInput({
               selectedModelId={selectedModelId}
               status={status}
             />
+            {pipedreamEnabled ? (
+              <Button
+                aria-label="Browse connected apps"
+                className="h-7 w-7 rounded-lg border border-border/40 p-1 text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                data-testid="apps-button"
+                disabled={status !== "ready"}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setAppSelectorOpen(true);
+                }}
+                type="button"
+                variant="ghost"
+              >
+                <PlugIcon size={14} />
+              </Button>
+            ) : null}
             <ModelSelectorCompact
               onModelChange={onModelChange}
               selectedModelId={selectedModelId}
